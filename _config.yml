@@ -209,6 +209,10 @@ plugins:
 # Sitemap settings
 defaults:
   - scope:
+      path: "qarabag"
+    values:
+      sitemap: false # private family page
+  - scope:
       path: "assets"
     values:
       sitemap: false
@@ -222,7 +226,7 @@ sass:
 
 jekyll-minifier:
   compress_javascript: false # set to false since we are using terser as the js minifier
-  exclude: ["robots.txt", "assets/js/search/*.js"]
+  exclude: ["robots.txt", "assets/js/search/*.js", "qarabag/index.html", "qarabag/additions.json"]
 
 # -----------------------------------------------------------------------------
 # Terser

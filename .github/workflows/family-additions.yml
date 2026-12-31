@@ -1,0 +1,69 @@
+# A relative's addition arrives as an issue (made by the key inside the family page).
+# This turns it into a pull request. Nothing changes on the website until you merge it.
+name: Family additions
+
+on:
+  issues:
+    types: [opened]
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  propose:
+    if: github.event_name == 'issues' && github.event.issue.author_association == 'OWNER' && startsWith(github.event.issue.title, 'Family addition')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Check the addition and save it
+        env:
+          BODY: ${{ github.event.issue.body }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          items = json.loads(os.environ["BODY"])
+          assert isinstance(items, list) and 1 <= len(items) <= 2
+          b64 = re.compile(r"[A-Za-z0-9+/]+={0,2}")
+          os.makedirs("_data/qarabag", exist_ok=True)
+          for e in items:
+              assert set(e) == {"id", "at", "iv", "data"}
+              assert re.fullmatch(r"x[a-z0-9]{6,30}", e["id"]) and type(e["at"]) is int
+              assert b64.fullmatch(e["iv"]) and b64.fullmatch(e["data"]) and len(e["data"]) <= 65000
+              path = "_data/qarabag/" + e["id"] + ".json"
+              assert not os.path.exists(path), "entry already exists"
+              with open(path, "w") as f:
+                  json.dump(e, f)
+          PY
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "family/$NUMBER"
+          git add _data/qarabag
+          git commit -m "Family addition #$NUMBER"
+          git push origin "family/$NUMBER"
+          gh pr create --head "family/$NUMBER" --base "${{ github.event.repository.default_branch }}" \
+            --title "Family addition #$NUMBER" \
+            --body "Closes #$NUMBER. The content is encrypted: read it under 'Waiting for approval' on the People tab of /qarabag. Merge to publish it, or close to reject it."
+
+  tidy:
+    if: github.event_name == 'pull_request' && startsWith(github.event.pull_request.head.ref, 'family/') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Close the request and remove its branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          gh issue close "${BRANCH#family/}" || true
+          gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH" || true
