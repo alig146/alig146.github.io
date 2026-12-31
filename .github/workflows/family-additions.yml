@@ -51,7 +51,7 @@ jobs:
           git add _data/qarabag
           git commit -m "Family addition #$NUMBER"
           git push origin "family/$NUMBER"
-          gh pr create --head "family/$NUMBER" --base "${{ github.event.repository.default_branch }}" \
+          gh pr create --repo "$GITHUB_REPOSITORY" --head "family/$NUMBER" --base "${{ github.event.repository.default_branch }}" \
             --title "Family addition #$NUMBER" \
             --body "Closes #$NUMBER. The content is encrypted: read it under 'Waiting for approval' on the People tab of /qarabag. Merge to publish it, or close to reject it."
 
